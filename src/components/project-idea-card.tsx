@@ -28,7 +28,7 @@ export default function ProjectIdeaCard({ project, onJoin, currentUserId }: Proj
           />
         ) : (
           <div className='flex flex-col items-center gap-2 text-muted-foreground'>
-            <ImageIcon className="h-10 w-10" />
+            <ImageIcon className="h-10 w-10 animate-pulse" />
             <span className='text-xs font-semibold'>Generating Image...</span>
           </div>
         )}
