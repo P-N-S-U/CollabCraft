@@ -16,7 +16,7 @@ const ALL_INTERESTS = [
   'Docker', 'Kubernetes', 'Web3', 'Mobile Dev'
 ];
 
-export default function InterestSelector({ onSave }: { onSave: () => void }) {
+export default function InterestSelector({ onSave }: { onSave: () => Promise<void> }) {
   const { user } = useAuth();
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -44,7 +44,7 @@ export default function InterestSelector({ onSave }: { onSave: () => void }) {
       const userDocRef = doc(db, 'users', user.uid);
       await setDoc(userDocRef, { interests: selectedInterests }, { merge: true });
       toast({ title: 'Success!', description: 'Your interests have been saved.' });
-      onSave();
+      await onSave();
     } catch (error) {
       console.error("Error saving interests:", error);
       toast({ title: 'Error', description: 'Could not save your interests.', variant: 'destructive' });

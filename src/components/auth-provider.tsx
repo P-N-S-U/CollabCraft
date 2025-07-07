@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import type { User } from 'firebase/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/client';
@@ -14,14 +14,14 @@ type AuthContextType = {
   user: User | null;
   userData: UserData | null;
   loading: boolean;
-  refreshUserData: () => void;
+  refreshUserData: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   userData: null,
   loading: true,
-  refreshUserData: () => {},
+  refreshUserData: async () => {},
 });
 
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
@@ -53,12 +53,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => unsubscribe();
   }, [fetchUserData]);
   
-  const refreshUserData = useCallback(() => {
-    fetchUserData(user);
+  const refreshUserData = useCallback(async () => {
+    if (user) {
+      await fetchUserData(user);
+    }
   }, [user, fetchUserData]);
 
+  const value = useMemo(() => ({ user, userData, loading, refreshUserData }), [user, userData, loading, refreshUserData]);
+
   return (
-    <AuthContext.Provider value={{ user, userData, loading, refreshUserData }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );
