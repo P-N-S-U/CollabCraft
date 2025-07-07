@@ -38,16 +38,6 @@ export default function HomePage() {
       setLoadingProjects(false);
     }
   }, [user, userData, authLoading]);
-
-  useEffect(() => {
-    if (authError) {
-      toast({
-        title: "Connection Error",
-        description: "Could not connect to the database. This could be due to restrictive security rules.",
-        variant: "destructive",
-      });
-    }
-  }, [authError, toast]);
   
   const fetchProjects = async () => {
     if (!userData?.interests) return;
@@ -170,13 +160,50 @@ export default function HomePage() {
     }
   };
 
-  if (authLoading || authError) {
+  if (authLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex items-center gap-2">
             <Rocket className="h-8 w-8 animate-pulse text-primary" />
             <span className="text-xl font-semibold">Loading CollabCraft...</span>
         </div>
+      </div>
+    );
+  }
+
+  if (authError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-center">
+        <Card className="w-full max-w-md animate-in fade-in-50">
+          <CardHeader>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+              <AlertTriangle className="h-6 w-6 text-destructive" />
+            </div>
+            <CardTitle className="mt-4 text-destructive">Firestore Connection Error</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p>
+              The app couldn't connect to the database. This is usually caused by
+              restrictive Firestore security rules.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Please follow the instructions provided in the chat to update your
+              security rules in the Firebase Console.
+            </p>
+            <div className="rounded-md bg-muted p-3 text-left text-xs text-muted-foreground">
+              <p className="font-semibold">Error Details:</p>
+              <p className="font-mono">{authError.message}</p>
+            </div>
+          </CardContent>
+          <CardFooter className="flex-col gap-4">
+            <Button onClick={() => window.location.reload()} className="w-full">
+              Retry Connection
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              (After you've updated the security rules)
+            </p>
+          </CardFooter>
+        </Card>
       </div>
     );
   }
