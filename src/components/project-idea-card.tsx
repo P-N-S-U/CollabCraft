@@ -16,8 +16,7 @@ type ProjectIdeaCardProps = {
 
 export default function ProjectIdeaCard({ project, onJoin, onLeave, currentUserId }: ProjectIdeaCardProps) {
   const router = useRouter();
-  const hasJoined = project.members.includes(currentUserId) || project.ownerId === currentUserId;
-  const membersCount = new Set([project.ownerId, ...project.members]).size;
+  const hasJoined = project.members.includes(currentUserId);
 
   return (
     <Card className="flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 group">
@@ -27,12 +26,11 @@ export default function ProjectIdeaCard({ project, onJoin, onLeave, currentUserI
             src={project.imageUrl}
             alt={project.title}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            data-ai-hint={project.interests.slice(0, 2).join(' ')}
           />
         ) : (
           <div className='flex flex-col items-center gap-2 text-muted-foreground'>
-            <ImageIcon className="h-10 w-10" />
-            <span className='text-xs font-semibold'>No Image</span>
+            <ImageIcon className="h-10 w-10 animate-pulse" />
+            <span className='text-xs font-semibold'>Generating Image...</span>
           </div>
         )}
       </div>
@@ -45,7 +43,7 @@ export default function ProjectIdeaCard({ project, onJoin, onLeave, currentUserI
       <CardFooter className="flex justify-between items-center bg-muted/50 p-4 mt-auto">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Users className="h-4 w-4" />
-          <span>{membersCount} joined</span>
+          <span>{project.members.length} joined</span>
         </div>
         {hasJoined ? (
           <div className="flex items-center gap-1">
@@ -57,21 +55,19 @@ export default function ProjectIdeaCard({ project, onJoin, onLeave, currentUserI
               View Project
               <ArrowRight className="mr-0 ml-2 h-4 w-4" />
             </Button>
-            {project.ownerId !== currentUserId && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9">
-                    <MoreVertical className="h-4 w-4" />
-                    <span className="sr-only">More options</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => onLeave(project.id)} className="text-destructive cursor-pointer">
-                    Leave Project
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9">
+                  <MoreVertical className="h-4 w-4" />
+                  <span className="sr-only">More options</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onLeave(project.id)} className="text-destructive cursor-pointer">
+                  Leave Project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         ) : (
           <Button

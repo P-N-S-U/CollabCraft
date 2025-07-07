@@ -90,8 +90,7 @@ export default function ProjectPage() {
 
       const projectData = { id: projectSnap.id, ...projectSnap.data() } as Project;
       
-      const allMembers = [projectData.ownerId, ...projectData.members];
-      if (!allMembers.includes(user.uid)) {
+      if (!projectData.members.includes(user.uid) && projectData.ownerId !== user.uid) {
           setError("You are not a member of this project.");
           setProject(null);
           setLoading(false);
@@ -100,11 +99,9 @@ export default function ProjectPage() {
 
       setProject(projectData);
 
-      // Fetch all unique member/owner profiles
-      const memberIds = [...new Set(allMembers)];
-      if (memberIds.length > 0) {
+      if (projectData.members && projectData.members.length > 0) {
         const usersRef = collection(db, 'users');
-        const q = query(usersRef, where(documentId(), 'in', memberIds.slice(0, 30)));
+        const q = query(usersRef, where(documentId(), 'in', projectData.members.slice(0, 30)));
         const querySnapshot = await getDocs(q);
         const memberProfiles: UserProfile[] = [];
         querySnapshot.forEach((doc) => {
@@ -117,8 +114,6 @@ export default function ProjectPage() {
           });
         });
         setMembers(memberProfiles);
-      } else {
-        setMembers([]);
       }
       setLoading(false);
     }, (err) => {
@@ -322,12 +317,7 @@ export default function ProjectPage() {
               <Card>
                 {project.imageUrl && (
                   <div className="relative aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
-                    <img 
-                      src={project.imageUrl} 
-                      alt={project.title} 
-                      className="h-full w-full object-cover" 
-                      data-ai-hint={project.interests.slice(0, 2).join(' ')}
-                    />
+                    <img src={project.imageUrl} alt={project.title} className="h-full w-full object-cover" />
                   </div>
                 )}
                 <CardHeader>

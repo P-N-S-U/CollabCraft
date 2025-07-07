@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { generateProjectIdeas } from '@/ai/flows/generate-project-ideas';
+import { generateProjectImage } from '@/ai/flows/generate-project-image';
 import { db } from '@/lib/firebase/client';
 import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy, addDoc, serverTimestamp, arrayRemove } from 'firebase/firestore';
 import { Header } from '@/components/header';
@@ -76,31 +77,53 @@ export default function HomePage() {
       try {
         const result = await generateProjectIdeas({ interests: userData.interests! });
 
-        const batch = writeBatch(db);
-        const newProjectsForState: Project[] = [];
-
+        const projectsToCreate: { id: string; data: Omit<Project, 'id' | 'createdAt'> & {createdAt: any} }[] = [];
         result.ideas.forEach(idea => {
-            const newProjectRef = doc(collection(db, "projects"));
-            const newProjectData = {
-                ...idea,
-                interests: userData.interests!,
-                ownerId: user!.uid,
-                members: [user!.uid],
-                createdAt: serverTimestamp(),
-                imageUrl: 'https://placehold.co/600x400.png',
-            };
-            batch.set(newProjectRef, newProjectData);
-            newProjectsForState.push({
-                ...newProjectData,
+            const newProjectRef = doc(collection(db, 'projects'));
+            projectsToCreate.push({
                 id: newProjectRef.id,
-                createdAt: Timestamp.now(), 
-            } as Project);
+                data: {
+                    ...idea,
+                    interests: userData.interests!,
+                    ownerId: user!.uid,
+                    members: [],
+                    createdAt: serverTimestamp(),
+                }
+            });
         });
 
+        const batch = writeBatch(db);
+        projectsToCreate.forEach(p => {
+            const projectRef = doc(db, 'projects', p.id);
+            batch.set(projectRef, p.data);
+        });
         await batch.commit();
         
-        toast({ title: "Success", description: "New project ideas generated!" });
+        const newProjectsForState = projectsToCreate.map(p => ({
+            ...p.data,
+            id: p.id,
+            createdAt: Timestamp.now(),
+        })) as Project[];
+        
+        toast({ title: "Success", description: "New project ideas generated! Creating images..." });
         setProjects(prevProjects => [...newProjectsForState, ...prevProjects]);
+
+        projectsToCreate.forEach(p => {
+            generateProjectImage({
+                projectTitle: p.data.title,
+                projectDescription: p.data.description,
+            }).then(async (imageResult) => {
+                if (imageResult.imageUrl) {
+                    const projectRef = doc(db, 'projects', p.id);
+                    await updateDoc(projectRef, { imageUrl: imageResult.imageUrl });
+                    setProjects(prev => prev.map(proj => 
+                        proj.id === p.id ? { ...proj, imageUrl: imageResult.imageUrl } : proj
+                    ));
+                }
+            }).catch(error => {
+                console.error(`Error generating image for project ${p.id}:`, error);
+            });
+        });
 
       } catch (error) {
         console.error("Error generating ideas:", error);
