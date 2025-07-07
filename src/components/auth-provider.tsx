@@ -14,6 +14,7 @@ type AuthContextType = {
   user: User | null;
   userData: UserData | null;
   loading: boolean;
+  error: Error | null;
   refreshUserData: () => Promise<void>;
 };
 
@@ -21,6 +22,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   userData: null,
   loading: true,
+  error: null,
   refreshUserData: async () => {},
 });
 
@@ -28,19 +30,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [userData, setUserData] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<Error | null>(null);
 
   const fetchUserData = useCallback(async (currentUser: User | null) => {
     if (currentUser) {
+      setError(null);
       try {
         const userDocRef = doc(db, 'users', currentUser.uid);
         const userDoc = await getDoc(userDocRef);
         setUserData(userDoc.exists() ? (userDoc.data() as UserData) : null);
-      } catch (error) {
-        console.error("Error fetching user data:", error);
+      } catch (err) {
+        console.error("Error fetching user data:", err);
+        setError(err as Error);
         setUserData(null);
       }
     } else {
       setUserData(null);
+      setError(null);
     }
   }, []);
 
@@ -59,7 +65,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [user, fetchUserData]);
 
-  const value = useMemo(() => ({ user, userData, loading, refreshUserData }), [user, userData, loading, refreshUserData]);
+  const value = useMemo(() => ({ user, userData, loading, error, refreshUserData }), [user, userData, loading, error, refreshUserData]);
 
   return (
     <AuthContext.Provider value={value}>

@@ -12,13 +12,13 @@ import { generateProjectIdeas } from '@/ai/flows/generate-project-ideas';
 import { db } from '@/lib/firebase/client';
 import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { Header } from '@/components/header';
-import { Lightbulb, Rocket } from 'lucide-react';
-import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card';
+import { Lightbulb, Rocket, AlertTriangle } from 'lucide-react';
+import { Card, CardHeader, CardContent, CardFooter, CardTitle } from '@/components/ui/card';
 import type { Project } from '@/lib/types';
 
 export default function HomePage() {
   const router = useRouter();
-  const { user, userData, loading: authLoading, refreshUserData } = useAuth();
+  const { user, userData, loading: authLoading, error: authError, refreshUserData } = useAuth();
   const { toast } = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
@@ -136,6 +136,43 @@ export default function HomePage() {
             <Rocket className="h-8 w-8 animate-pulse text-primary" />
             <span className="text-xl font-semibold">Loading CollabCraft...</span>
         </div>
+      </div>
+    );
+  }
+
+  if (authError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-4 text-center">
+        <Card className="w-full max-w-md animate-in fade-in-50">
+          <CardHeader>
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+              <AlertTriangle className="h-6 w-6 text-destructive" />
+            </div>
+            <CardTitle className="mt-4 text-destructive">Firestore Connection Error</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p>
+              The app couldn't connect to the database. This is usually caused by
+              restrictive Firestore security rules.
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Please follow the instructions provided in the chat to update your
+              security rules in the Firebase Console.
+            </p>
+            <div className="rounded-md bg-muted p-3 text-left text-xs text-muted-foreground">
+              <p className="font-semibold">Error Details:</p>
+              <p className="font-mono">{authError.message}</p>
+            </div>
+          </CardContent>
+          <CardFooter className="flex-col gap-4">
+            <Button onClick={() => window.location.reload()} className="w-full">
+              Retry Connection
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              (After you've updated the security rules)
+            </p>
+          </CardFooter>
+        </Card>
       </div>
     );
   }
