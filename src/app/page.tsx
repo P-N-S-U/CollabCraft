@@ -85,7 +85,7 @@ export default function HomePage() {
                 ...idea,
                 interests: userData.interests!,
                 ownerId: user!.uid,
-                members: [user!.uid],
+                members: [],
                 createdAt: serverTimestamp(),
             };
             batch.set(newProjectRef, projectData);
@@ -94,7 +94,7 @@ export default function HomePage() {
                 id: newProjectRef.id,
                 interests: userData.interests!,
                 ownerId: user!.uid,
-                members: [user!.uid],
+                members: [],
                 createdAt: Timestamp.now(),
             });
         });
