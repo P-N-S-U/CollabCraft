@@ -11,17 +11,19 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { Header } from '@/components/header';
-import { User, ListChecks, Briefcase, Rocket } from 'lucide-react';
-import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
+import { User, ListChecks, Briefcase, Rocket, Edit } from 'lucide-react';
+import { Card, CardHeader, CardContent, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { Project } from '@/lib/types';
+import InterestSelector from '@/components/interest-selector';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { user, userData, loading: authLoading } = useAuth();
+  const { user, userData, loading: authLoading, refreshUserData } = useAuth();
   const { toast } = useToast();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [isEditingInterests, setIsEditingInterests] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -62,6 +64,11 @@ export default function DashboardPage() {
     // as users can only "View" projects they have already joined.
   };
 
+  const handleInterestsSaved = async () => {
+    await refreshUserData();
+    setIsEditingInterests(false);
+  };
+
   if (authLoading || !user || !userData) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
@@ -71,6 +78,10 @@ export default function DashboardPage() {
         </div>
       </div>
     );
+  }
+  
+  if (isEditingInterests) {
+    return <InterestSelector initialInterests={userData.interests} onSave={handleInterestsSaved} />;
   }
 
   return (
@@ -89,11 +100,17 @@ export default function DashboardPage() {
             <div className="lg:col-span-1 space-y-8">
                 <Card>
                     <CardHeader>
+                      <div className="flex justify-between items-center">
                         <CardTitle className="flex items-center gap-2">
                             <ListChecks />
                             My Interests
                         </CardTitle>
-                        <CardDescription>The technologies you're passionate about.</CardDescription>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setIsEditingInterests(true)}>
+                          <Edit className="h-4 w-4" />
+                          <span className="sr-only">Edit Interests</span>
+                        </Button>
+                      </div>
+                      <CardDescription>The technologies you're passionate about.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex flex-wrap gap-2">

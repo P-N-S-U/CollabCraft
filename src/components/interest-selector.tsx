@@ -16,9 +16,9 @@ const ALL_INTERESTS = [
   'Docker', 'Kubernetes', 'Web3', 'Mobile Dev'
 ];
 
-export default function InterestSelector({ onSave }: { onSave: () => Promise<void> }) {
+export default function InterestSelector({ onSave, initialInterests }: { onSave: () => Promise<void>, initialInterests?: string[] }) {
   const { user } = useAuth();
-  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [selectedInterests, setSelectedInterests] = useState<string[]>(initialInterests || []);
   const [isSaving, setIsSaving] = useState(false);
   const { toast } = useToast();
 
@@ -76,7 +76,7 @@ export default function InterestSelector({ onSave }: { onSave: () => Promise<voi
         </CardContent>
         <CardFooter>
           <Button onClick={handleSave} disabled={isSaving || selectedInterests.length < 3} className="w-full md:w-auto ml-auto">
-            {isSaving ? 'Saving...' : 'Save and Continue'}
+            {isSaving ? 'Saving...' : (initialInterests ? 'Save Changes' : 'Save and Continue')}
           </Button>
         </CardFooter>
       </Card>
