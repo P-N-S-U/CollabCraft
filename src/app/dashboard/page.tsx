@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { Header } from '@/components/header';
-import { User, ListChecks, Briefcase, Rocket, Edit } from 'lucide-react';
+import { User, ListChecks, Briefcase, Rocket, Edit, ArrowLeft } from 'lucide-react';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { Project } from '@/lib/types';
@@ -88,6 +88,10 @@ export default function DashboardPage() {
     <div className="flex min-h-screen flex-col bg-slate-50">
       <Header />
       <main className="flex-1 container mx-auto p-4 md:p-8">
+        <Button variant="ghost" onClick={() => router.push('/')} className="mb-6">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to All Projects
+        </Button>
         <div className="mb-8">
             <h1 className="text-3xl font-bold font-headline flex items-center gap-3">
                 <User className="h-8 w-8 text-primary" />
