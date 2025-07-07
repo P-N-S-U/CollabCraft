@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { generateProjectIdeas } from '@/ai/flows/generate-project-ideas';
 import { generateProjectImage } from '@/ai/flows/generate-project-image';
 import { db } from '@/lib/firebase/client';
-import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy, addDoc, serverTimestamp, arrayRemove } from 'firebase/firestore';
 import { Header } from '@/components/header';
 import { Lightbulb, Rocket, AlertTriangle, PlusCircle } from 'lucide-react';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from '@/components/ui/card';
@@ -160,6 +160,29 @@ export default function HomePage() {
     }
   };
 
+  const handleLeaveProject = async (projectId: string) => {
+    if (!user) return;
+    try {
+        const projectRef = doc(db, "projects", projectId);
+        await updateDoc(projectRef, {
+            members: arrayRemove(user.uid)
+        });
+
+        setProjects(prevProjects =>
+            prevProjects.map(p =>
+                p.id === projectId
+                    ? { ...p, members: p.members.filter(m => m !== user.uid) }
+                    : p
+            )
+        );
+
+        toast({ title: "Left Project", description: "You have successfully left the project." });
+    } catch (error) {
+        console.error("Error leaving project:", error);
+        toast({ title: "Error", description: "Could not leave the project.", variant: "destructive" });
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
@@ -256,7 +279,13 @@ export default function HomePage() {
         ) : projects.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-in fade-in-50">
             {projects.map(project => (
-              <ProjectIdeaCard key={project.id} project={project} onJoin={handleJoinProject} currentUserId={user.uid} />
+              <ProjectIdeaCard 
+                key={project.id} 
+                project={project} 
+                onJoin={handleJoinProject} 
+                onLeave={handleLeaveProject}
+                currentUserId={user.uid} 
+              />
             ))}
           </div>
         ) : (

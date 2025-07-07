@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs, query, where, doc, updateDoc, arrayRemove } from 'firebase/firestore';
 import { Header } from '@/components/header';
 import { User, ListChecks, Briefcase, Rocket, Edit, ArrowLeft } from 'lucide-react';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -62,6 +62,24 @@ export default function DashboardPage() {
   const handleJoinProject = async (projectId: string) => {
     // This function is a prop for ProjectIdeaCard but won't be called on this page
     // as users can only "View" projects they have already joined.
+  };
+
+  const handleLeaveProject = async (projectId: string) => {
+    if (!user) return;
+    
+    try {
+      const projectRef = doc(db, "projects", projectId);
+      await updateDoc(projectRef, {
+        members: arrayRemove(user.uid)
+      });
+
+      setProjects(prevProjects => prevProjects.filter(p => p.id !== projectId));
+
+      toast({ title: "Left Project", description: "You have successfully left the project." });
+    } catch (error) {
+      console.error("Error leaving project:", error);
+      toast({ title: "Error", description: "Could not leave the project.", variant: "destructive" });
+    }
   };
 
   const handleInterestsSaved = async () => {
@@ -153,7 +171,13 @@ export default function DashboardPage() {
                 ) : projects.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in-50">
                     {projects.map(project => (
-                      <ProjectIdeaCard key={project.id} project={project} onJoin={handleJoinProject} currentUserId={user.uid} />
+                      <ProjectIdeaCard 
+                        key={project.id} 
+                        project={project} 
+                        onJoin={handleJoinProject} 
+                        onLeave={handleLeaveProject}
+                        currentUserId={user.uid} 
+                      />
                     ))}
                   </div>
                 ) : (

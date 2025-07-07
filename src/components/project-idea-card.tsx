@@ -3,17 +3,18 @@
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, ArrowRight, FolderKanban, Image as ImageIcon } from 'lucide-react';
+import { Users, ArrowRight, Image as ImageIcon, MoreVertical } from 'lucide-react';
 import type { Project } from '@/lib/types';
-import { Skeleton } from './ui/skeleton';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 
 type ProjectIdeaCardProps = {
   project: Project;
   onJoin: (projectId: string) => void;
+  onLeave: (projectId: string) => void;
   currentUserId: string;
 };
 
-export default function ProjectIdeaCard({ project, onJoin, currentUserId }: ProjectIdeaCardProps) {
+export default function ProjectIdeaCard({ project, onJoin, onLeave, currentUserId }: ProjectIdeaCardProps) {
   const router = useRouter();
   const hasJoined = project.members.includes(currentUserId);
 
@@ -44,26 +45,39 @@ export default function ProjectIdeaCard({ project, onJoin, currentUserId }: Proj
           <Users className="h-4 w-4" />
           <span>{project.members.length} joined</span>
         </div>
-        <Button
-          onClick={() => {
-            if (hasJoined) {
-              router.push(`/project/${project.id}`);
-            } else {
-              onJoin(project.id);
-            }
-          }}
-          variant={hasJoined ? "secondary" : "default"}
-          size="sm"
-        >
-          {hasJoined ? (
-            <>
+        {hasJoined ? (
+          <div className="flex items-center gap-1">
+            <Button
+              onClick={() => router.push(`/project/${project.id}`)}
+              variant="secondary"
+              size="sm"
+            >
               View Project
               <ArrowRight className="mr-0 ml-2 h-4 w-4" />
-            </>
-          ) : (
-            'Join Project'
-          )}
-        </Button>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-9 w-9">
+                  <MoreVertical className="h-4 w-4" />
+                  <span className="sr-only">More options</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onLeave(project.id)} className="text-destructive cursor-pointer">
+                  Leave Project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : (
+          <Button
+            onClick={() => onJoin(project.id)}
+            variant="default"
+            size="sm"
+          >
+            Join Project
+          </Button>
+        )}
       </CardFooter>
     </Card>
   );
