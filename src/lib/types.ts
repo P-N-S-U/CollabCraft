@@ -7,6 +7,7 @@ export type Project = {
   interests: string[];
   members: string[];
   createdAt: Timestamp;
+  ownerId: string;
 };
 
 export type UserProfile = {

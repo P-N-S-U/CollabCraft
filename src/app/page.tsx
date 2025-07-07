@@ -10,11 +10,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { generateProjectIdeas } from '@/ai/flows/generate-project-ideas';
 import { db } from '@/lib/firebase/client';
-import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Header } from '@/components/header';
-import { Lightbulb, Rocket, AlertTriangle } from 'lucide-react';
+import { Lightbulb, Rocket, AlertTriangle, PlusCircle } from 'lucide-react';
 import { Card, CardHeader, CardContent, CardFooter, CardTitle } from '@/components/ui/card';
 import type { Project } from '@/lib/types';
+import Link from 'next/link';
 
 export default function HomePage() {
   const router = useRouter();
@@ -76,18 +77,18 @@ export default function HomePage() {
         const result = await generateProjectIdeas({ interests: userData.interests! });
         const batch = writeBatch(db);
         const newProjects: Project[] = [];
-        const now = Timestamp.now();
         
         result.ideas.forEach(idea => {
           const newProjectRef = doc(collection(db, 'projects'));
           const projectData = { 
             ...idea, 
             interests: userData.interests!,
+            ownerId: user!.uid, // AI is the "owner" in this case
             members: [],
-            createdAt: now,
+            createdAt: serverTimestamp(),
           };
           batch.set(newProjectRef, projectData);
-          newProjects.push({ id: newProjectRef.id, ...projectData } as any);
+          newProjects.push({ id: newProjectRef.id, ...projectData, createdAt: Timestamp.now() } as any);
         });
         
         await batch.commit();
@@ -194,10 +195,18 @@ export default function HomePage() {
             <h1 className="text-3xl font-bold font-headline">Your Project Dashboard</h1>
             <p className="text-muted-foreground">Here are some project ideas based on your interests. Join one or generate new ones!</p>
           </div>
-          <Button onClick={handleGenerateIdeas} disabled={isGenerating}>
-            <Lightbulb className={`mr-2 h-4 w-4 ${isGenerating ? 'animate-pulse' : ''}`} />
-            {isGenerating ? 'Generating...' : 'Generate New Ideas'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link href="/project/new" passHref>
+              <Button variant="outline">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create Project
+              </Button>
+            </Link>
+            <Button onClick={handleGenerateIdeas} disabled={isGenerating}>
+              <Lightbulb className={`mr-2 h-4 w-4 ${isGenerating ? 'animate-pulse' : ''}`} />
+              {isGenerating ? 'Generating...' : 'Generate New Ideas'}
+            </Button>
+          </div>
         </div>
         
         {loadingProjects ? (
