@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { generateProjectIdeas } from '@/ai/flows/generate-project-ideas';
+import { generateProjectImage } from '@/ai/flows/generate-project-image';
 import { db } from '@/lib/firebase/client';
 import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy, addDoc, serverTimestamp } from 'firebase/firestore';
 import { Header } from '@/components/header';
@@ -75,26 +76,55 @@ export default function HomePage() {
     startGenerating(async () => {
       try {
         const result = await generateProjectIdeas({ interests: userData.interests! });
-        const batch = writeBatch(db);
-        const newProjects: Project[] = [];
-        
+
+        const projectsToCreate: { id: string; data: Omit<Project, 'id' | 'createdAt'> & {createdAt: any} }[] = [];
         result.ideas.forEach(idea => {
-          const newProjectRef = doc(collection(db, 'projects'));
-          const projectData = { 
-            ...idea, 
-            interests: userData.interests!,
-            ownerId: user!.uid, // AI is the "owner" in this case
-            members: [],
-            createdAt: serverTimestamp(),
-          };
-          batch.set(newProjectRef, projectData);
-          newProjects.push({ id: newProjectRef.id, ...projectData, createdAt: Timestamp.now() } as any);
+            const newProjectRef = doc(collection(db, 'projects'));
+            projectsToCreate.push({
+                id: newProjectRef.id,
+                data: {
+                    ...idea,
+                    interests: userData.interests!,
+                    ownerId: user!.uid,
+                    members: [],
+                    createdAt: serverTimestamp(),
+                }
+            });
         });
-        
+
+        const batch = writeBatch(db);
+        projectsToCreate.forEach(p => {
+            const projectRef = doc(db, 'projects', p.id);
+            batch.set(projectRef, p.data);
+        });
         await batch.commit();
         
-        toast({ title: "Success", description: "New project ideas have been generated!" });
-        setProjects(prevProjects => [...newProjects, ...prevProjects]);
+        const newProjectsForState = projectsToCreate.map(p => ({
+            ...p.data,
+            id: p.id,
+            createdAt: Timestamp.now(),
+        })) as Project[];
+        
+        toast({ title: "Success", description: "New project ideas generated! Creating images..." });
+        setProjects(prevProjects => [...newProjectsForState, ...prevProjects]);
+
+        projectsToCreate.forEach(p => {
+            generateProjectImage({
+                projectTitle: p.data.title,
+                projectDescription: p.data.description,
+            }).then(async (imageResult) => {
+                if (imageResult.imageUrl) {
+                    const projectRef = doc(db, 'projects', p.id);
+                    await updateDoc(projectRef, { imageUrl: imageResult.imageUrl });
+                    setProjects(prev => prev.map(proj => 
+                        proj.id === p.id ? { ...proj, imageUrl: imageResult.imageUrl } : proj
+                    ));
+                }
+            }).catch(error => {
+                console.error(`Error generating image for project ${p.id}:`, error);
+            });
+        });
+
       } catch (error) {
         console.error("Error generating ideas:", error);
         toast({
@@ -213,9 +243,9 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[...Array(6)].map((_, i) => (
               <Card key={i}>
+                <Skeleton className="aspect-video w-full" />
                 <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
                 <CardContent className="space-y-2">
-                  <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-full" />
                   <Skeleton className="h-4 w-2/3" />
                 </CardContent>

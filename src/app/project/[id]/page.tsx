@@ -75,57 +75,54 @@ export default function ProjectPage() {
       return;
     }
 
-    const fetchProjectData = async () => {
+    // Use onSnapshot for real-time project updates (like when image URL is added)
+    const projectRef = doc(db, 'projects', projectId);
+    const unsubscribeProject = onSnapshot(projectRef, async (projectSnap) => {
       setLoading(true);
       setError(null);
-      try {
-        const projectRef = doc(db, 'projects', projectId);
-        const projectSnap = await getDoc(projectRef);
 
-        if (!projectSnap.exists()) {
-          setError('Project not found.');
+      if (!projectSnap.exists()) {
+        setError('Project not found.');
+        setProject(null);
+        setLoading(false);
+        return;
+      }
+
+      const projectData = { id: projectSnap.id, ...projectSnap.data() } as Project;
+      
+      if (!projectData.members.includes(user.uid) && projectData.ownerId !== user.uid) {
+          setError("You are not a member of this project.");
           setProject(null);
           setLoading(false);
           return;
-        }
-
-        const projectData = { id: projectSnap.id, ...projectSnap.data() } as Project;
-        
-        if (!projectData.members.includes(user.uid)) {
-            setError("You are not a member of this project.");
-            setProject(null);
-            setLoading(false);
-            return;
-        }
-
-        setProject(projectData);
-
-        if (projectData.members && projectData.members.length > 0) {
-          const usersRef = collection(db, 'users');
-          const q = query(usersRef, where(documentId(), 'in', projectData.members.slice(0, 30)));
-          const querySnapshot = await getDocs(q);
-          const memberProfiles: UserProfile[] = [];
-          querySnapshot.forEach((doc) => {
-            const data = doc.data();
-            memberProfiles.push({
-              uid: doc.id,
-              displayName: data.displayName ?? null,
-              email: data.email ?? null,
-              photoURL: data.photoURL ?? null,
-            });
-          });
-          setMembers(memberProfiles);
-        }
-
-      } catch (err) {
-        console.error("Error fetching project data:", err);
-        setError('Failed to load project details.');
-      } finally {
-        setLoading(false);
       }
-    };
 
-    fetchProjectData();
+      setProject(projectData);
+
+      if (projectData.members && projectData.members.length > 0) {
+        const usersRef = collection(db, 'users');
+        const q = query(usersRef, where(documentId(), 'in', projectData.members.slice(0, 30)));
+        const querySnapshot = await getDocs(q);
+        const memberProfiles: UserProfile[] = [];
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          memberProfiles.push({
+            uid: doc.id,
+            displayName: data.displayName ?? null,
+            email: data.email ?? null,
+            photoURL: data.photoURL ?? null,
+          });
+        });
+        setMembers(memberProfiles);
+      }
+      setLoading(false);
+    }, (err) => {
+      console.error("Error fetching project data:", err);
+      setError('Failed to load project details.');
+      setLoading(false);
+    });
+    
+    return () => unsubscribeProject();
   }, [projectId, user, authLoading, router]);
 
   useEffect(() => {
@@ -251,6 +248,7 @@ export default function ProjectPage() {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2 space-y-8">
         <Card>
+          <Skeleton className="w-full aspect-video rounded-t-lg" />
           <CardHeader>
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-4 w-1/2 mt-2" />
@@ -317,11 +315,18 @@ export default function ProjectPage() {
             {/* Main Content Column */}
             <div className="lg:col-span-2 space-y-8">
               <Card>
+                {project.imageUrl && (
+                  <div className="relative aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
+                    <img src={project.imageUrl} alt={project.title} className="h-full w-full object-cover" />
+                  </div>
+                )}
                 <CardHeader>
                   <div className="flex items-center gap-4">
-                      <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
+                      {!project.imageUrl && (
+                        <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
                           <FolderKanban className="h-8 w-8" />
-                      </div>
+                        </div>
+                      )}
                       <div>
                           <CardTitle className="text-3xl font-headline">{project.title}</CardTitle>
                           <CardDescription className="mt-1">

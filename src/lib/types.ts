@@ -8,6 +8,7 @@ export type Project = {
   members: string[];
   createdAt: Timestamp;
   ownerId: string;
+  imageUrl?: string;
 };
 
 export type UserProfile = {
