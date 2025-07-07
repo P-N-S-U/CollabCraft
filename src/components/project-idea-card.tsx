@@ -1,8 +1,9 @@
 "use client";
 
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, Check } from 'lucide-react';
+import { Users, ArrowRight } from 'lucide-react';
 import type { Project } from '@/lib/types';
 
 type ProjectIdeaCardProps = {
@@ -12,6 +13,7 @@ type ProjectIdeaCardProps = {
 };
 
 export default function ProjectIdeaCard({ project, onJoin, currentUserId }: ProjectIdeaCardProps) {
+  const router = useRouter();
   const hasJoined = project.members.includes(currentUserId);
 
   return (
@@ -28,15 +30,20 @@ export default function ProjectIdeaCard({ project, onJoin, currentUserId }: Proj
           <span>{project.members.length} joined</span>
         </div>
         <Button
-          onClick={() => onJoin(project.id)}
-          disabled={hasJoined}
+          onClick={() => {
+            if (hasJoined) {
+              router.push(`/project/${project.id}`);
+            } else {
+              onJoin(project.id);
+            }
+          }}
           variant={hasJoined ? "secondary" : "default"}
           size="sm"
         >
           {hasJoined ? (
             <>
-              <Check className="mr-2 h-4 w-4" />
-              Joined
+              View Project
+              <ArrowRight className="mr-0 ml-2 h-4 w-4" />
             </>
           ) : (
             'Join Project'

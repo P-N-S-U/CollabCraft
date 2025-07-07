@@ -8,3 +8,11 @@ export type Project = {
   members: string[];
   createdAt: Timestamp;
 };
+
+export type UserProfile = {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  photoURL: string | null;
+  interests?: string[];
+};

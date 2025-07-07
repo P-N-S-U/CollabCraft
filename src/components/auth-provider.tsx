@@ -8,6 +8,9 @@ import { doc, getDoc } from 'firebase/firestore';
 
 type UserData = {
   interests?: string[];
+  displayName?: string;
+  email?: string;
+  photoURL?: string;
 };
 
 type AuthContextType = {
