@@ -156,7 +156,7 @@ export default function DashboardPage() {
                   <div className="text-center py-16 border-2 border-dashed rounded-lg bg-card">
                     <Briefcase className="mx-auto h-12 w-12 text-muted-foreground" />
                     <h2 className="mt-4 text-xl font-semibold">No Joined Projects</h2>
-                    <p className="text-muted-foreground mt-2">You haven't joined any projects yet. Go to the homepage to find some!</p>
+                    <p className="text-muted-foreground mt-2">You haven't joined any projects yet. Go to find some!</p>
                      <Button onClick={() => router.push('/')} className="mt-4">
                         Find Projects
                     </Button>

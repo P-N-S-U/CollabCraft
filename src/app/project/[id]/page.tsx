@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   doc,
@@ -15,27 +15,30 @@ import {
   orderBy,
   updateDoc,
   serverTimestamp,
+  Timestamp,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/components/auth-provider';
 import { Header } from '@/components/header';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Users, FolderKanban, AlertCircle, ListTodo, Lightbulb, Plus } from 'lucide-react';
-import type { Project, UserProfile, Task } from '@/lib/types';
+import { ArrowLeft, Users, FolderKanban, AlertCircle, ListTodo, Lightbulb, Plus, MessageSquare, Send } from 'lucide-react';
+import type { Project, UserProfile, Task, Message } from '@/lib/types';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { generateProjectTasks } from '@/ai/flows/generate-project-tasks';
 import { useToast } from '@/hooks/use-toast';
+import { formatDistanceToNow } from 'date-fns';
 
 export default function ProjectPage() {
   const { id: projectId } = useParams();
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, userData, loading: authLoading } = useAuth();
   const { toast } = useToast();
   
   const [project, setProject] = useState<Project | null>(null);
@@ -50,6 +53,15 @@ export default function ProjectPage() {
   const [suggestedTasks, setSuggestedTasks] = useState<string[]>([]);
   const [isGeneratingTasks, startTaskGeneration] = useTransition();
 
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(true);
+  const [newMessage, setNewMessage] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+  
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
@@ -78,6 +90,14 @@ export default function ProjectPage() {
         }
 
         const projectData = { id: projectSnap.id, ...projectSnap.data() } as Project;
+        
+        if (!projectData.members.includes(user.uid)) {
+            setError("You are not a member of this project.");
+            setProject(null);
+            setLoading(false);
+            return;
+        }
+
         setProject(projectData);
 
         if (projectData.members && projectData.members.length > 0) {
@@ -111,10 +131,10 @@ export default function ProjectPage() {
   useEffect(() => {
     if (!projectId || typeof projectId !== 'string') return;
 
+    // Tasks listener
     const tasksRef = collection(db, 'projects', projectId, 'tasks');
-    const q = query(tasksRef, orderBy('createdAt', 'asc'));
-
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+    const tasksQuery = query(tasksRef, orderBy('createdAt', 'asc'));
+    const unsubscribeTasks = onSnapshot(tasksQuery, (querySnapshot) => {
         const fetchedTasks: Task[] = [];
         querySnapshot.forEach((doc) => {
             const data = doc.data();
@@ -129,7 +149,26 @@ export default function ProjectPage() {
         setLoadingTasks(false);
     });
 
-    return () => unsubscribe();
+    // Messages listener
+    const messagesRef = collection(db, 'projects', projectId, 'messages');
+    const messagesQuery = query(messagesRef, orderBy('createdAt', 'asc'));
+    const unsubscribeMessages = onSnapshot(messagesQuery, (querySnapshot) => {
+        const fetchedMessages: Message[] = [];
+        querySnapshot.forEach((doc) => {
+            fetchedMessages.push({ id: doc.id, ...doc.data() } as Message);
+        });
+        setMessages(fetchedMessages);
+        setLoadingMessages(false);
+    }, (err) => {
+        console.error("Error fetching messages:", err);
+        setError('Failed to load messages.');
+        setLoadingMessages(false);
+    });
+
+    return () => {
+      unsubscribeTasks();
+      unsubscribeMessages();
+    };
   }, [projectId]);
 
   const addTask = async (description: string) => {
@@ -144,6 +183,25 @@ export default function ProjectPage() {
     } catch (err) {
       console.error("Error adding task:", err);
       toast({ title: "Error", description: "Failed to add task.", variant: "destructive" });
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMessage.trim() || !user || !userData || typeof projectId !== 'string') return;
+
+    try {
+      await addDoc(collection(db, 'projects', projectId, 'messages'), {
+        text: newMessage,
+        createdAt: serverTimestamp(),
+        userId: user.uid,
+        userDisplayName: userData.displayName ?? 'Anonymous',
+        userPhotoURL: userData.photoURL ?? null,
+      });
+      setNewMessage('');
+    } catch (err) {
+      console.error("Error sending message:", err);
+      toast({ title: "Error", description: "Failed to send message.", variant: "destructive" });
     }
   };
 
@@ -190,49 +248,43 @@ export default function ProjectPage() {
   };
 
   const renderLoading = () => (
-    <div className="space-y-8">
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-8 w-3/4" />
-          <Skeleton className="h-4 w-1/2 mt-2" />
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-6 w-20 rounded-full" />
-            <Skeleton className="h-6 w-24 rounded-full" />
-            <Skeleton className="h-6 w-16 rounded-full" />
-          </div>
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <Skeleton className="h-7 w-1/3" />
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {[...Array(3)].map((_, i) => (
-            <div key={i} className="flex items-center gap-4 p-2 rounded-md border">
-              <Skeleton className="h-10 w-10 rounded-full" />
-              <div className="space-y-1">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-3 w-32" />
-              </div>
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="lg:col-span-2 space-y-8">
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-8 w-3/4" />
+            <Skeleton className="h-4 w-1/2 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-6 w-20 rounded-full" />
+              <Skeleton className="h-6 w-24 rounded-full" />
             </div>
-          ))}
-        </CardContent>
-      </Card>
-       <Card>
-        <CardHeader>
-            <Skeleton className="h-7 w-1/4" />
-        </CardHeader>
-        <CardContent className="space-y-4">
-            <Skeleton className="h-10 w-full" />
-            <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-4/5" /></div>
-            <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-3/5" /></div>
-        </CardContent>
-      </Card>
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-5/6" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><Skeleton className="h-7 w-1/4" /></CardHeader>
+          <CardContent className="space-y-4">
+              <Skeleton className="h-10 w-full" />
+              <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-4/5" /></div>
+          </CardContent>
+        </Card>
+      </div>
+      <div className="lg:col-span-1 space-y-8">
+        <Card>
+          <CardHeader><Skeleton className="h-7 w-1/3" /></CardHeader>
+          <CardContent><Skeleton className="h-10 w-full" /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><Skeleton className="h-7 w-1/3" /></CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
   
@@ -241,7 +293,7 @@ export default function ProjectPage() {
         <AlertCircle className="mx-auto h-12 w-12 text-destructive mb-4" />
         <CardTitle className="text-xl text-destructive">{error}</CardTitle>
         <CardDescription className="mt-2">
-            The project you're looking for might have been removed or the link is incorrect.
+            The project you're looking for might have been removed, or you don't have access.
         </CardDescription>
         <Button onClick={() => router.push('/')} className="mt-6">
             <ArrowLeft className="mr-2 h-4 w-4" />
@@ -251,173 +303,248 @@ export default function ProjectPage() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    <div className="flex min-h-screen flex-col bg-slate-50">
       <Header />
       <main className="flex-1 container mx-auto p-4 md:p-8">
         <Button variant="ghost" onClick={() => router.push('/')} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Dashboard
+          Back to All Projects
         </Button>
 
         {loading ? renderLoading() : error ? renderError() : project && (
-          <div className="space-y-8 animate-in fade-in-50">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
-                        <FolderKanban className="h-6 w-6" />
-                    </div>
-                    <div>
-                        <CardTitle className="text-3xl font-headline">{project.title}</CardTitle>
-                        <CardDescription className="mt-1">
-                            A collaborative project space.
-                        </CardDescription>
-                    </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                <div>
-                    <h3 className="font-semibold mb-2 text-muted-foreground">Description</h3>
-                    <p className="text-foreground/80">{project.description}</p>
-                </div>
-                 <div>
-                    <h3 className="font-semibold mb-3 text-muted-foreground">Technologies</h3>
-                    <div className="flex flex-wrap gap-2">
-                    {project.interests.map(interest => (
-                        <Badge key={interest} variant="secondary" className="text-sm py-1 px-3">
-                        {interest}
-                        </Badge>
-                    ))}
-                    </div>
-                </div>
-              </CardContent>
-            </Card>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start animate-in fade-in-50">
+            
+            {/* Main Content Column */}
+            <div className="lg:col-span-2 space-y-8">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-4">
+                      <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
+                          <FolderKanban className="h-8 w-8" />
+                      </div>
+                      <div>
+                          <CardTitle className="text-3xl font-headline">{project.title}</CardTitle>
+                          <CardDescription className="mt-1">
+                              A collaborative project space.
+                          </CardDescription>
+                      </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div>
+                      <h3 className="font-semibold mb-2 text-muted-foreground">Description</h3>
+                      <p className="text-foreground/80">{project.description}</p>
+                  </div>
+                   <div>
+                      <h3 className="font-semibold mb-3 text-muted-foreground">Technologies</h3>
+                      <div className="flex flex-wrap gap-2">
+                      {project.interests.map(interest => (
+                          <Badge key={interest} variant="secondary" className="text-sm py-1 px-3">
+                          {interest}
+                          </Badge>
+                      ))}
+                      </div>
+                  </div>
+                </CardContent>
+              </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-6 w-6 text-muted-foreground" />
-                  <span>Members ({members.length})</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {members.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                    {members.map(member => (
-                      <div key={member.uid} className="flex items-center gap-4 p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors">
-                        <Avatar>
-                          <AvatarImage src={member.photoURL ?? ''} alt={member.displayName ?? 'User'} />
-                          <AvatarFallback>{member.displayName?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-3">
+                    <ListTodo className="h-6 w-6 text-muted-foreground" />
+                    <span>Project Tasks</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleAddTaskFromForm} className="flex gap-2 mb-6">
+                    <Input
+                      placeholder="Add a new task manually..."
+                      value={newTaskDescription}
+                      onChange={(e) => setNewTaskDescription(e.target.value)}
+                      disabled={loadingTasks}
+                    />
+                    <Button type="submit" disabled={!newTaskDescription.trim() || loadingTasks}>Add Task</Button>
+                  </form>
+                  
+                  {loadingTasks ? (
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-4/5" /></div>
+                        <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-3/5" /></div>
+                    </div>
+                  ) : tasks.length > 0 ? (
+                    <div className="space-y-3">
+                      {tasks.map(task => {
+                        const creator = members.find(m => m.uid === task.createdBy);
+                        return (
+                          <div key={task.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-muted/50 transition-colors">
+                            <Checkbox
+                              id={`task-${task.id}`}
+                              checked={task.status === 'completed'}
+                              onCheckedChange={() => handleToggleTask(task.id, task.status)}
+                            />
+                            <label
+                              htmlFor={`task-${task.id}`}
+                              className={cn(
+                                "flex-1 text-sm cursor-pointer",
+                                task.status === 'completed' && 'line-through text-muted-foreground'
+                              )}
+                            >
+                              {task.description}
+                              {creator && <span className="text-xs text-muted-foreground ml-2">({creator.displayName})</span>}
+                            </label>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-muted-foreground text-center py-4">No tasks yet. Add one or generate them with AI!</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Sidebar Column */}
+            <div className="lg:col-span-1 space-y-8">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-3">
+                    <Users className="h-6 w-6 text-muted-foreground" />
+                    <span>Members ({members.length})</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {members.length > 0 ? (
+                    <div className="space-y-4">
+                      {members.map(member => (
+                        <div key={member.uid} className="flex items-center gap-3">
+                          <Avatar className="h-9 w-9">
+                            <AvatarImage src={member.photoURL ?? ''} alt={member.displayName ?? 'User'} />
+                            <AvatarFallback>{member.displayName?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="font-semibold text-sm">{member.displayName}</p>
+                            <p className="text-xs text-muted-foreground">{member.email}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                      <p className="text-muted-foreground">No members have joined yet.</p>
+                  )}
+                </CardContent>
+              </Card>
+              
+              <Card className="flex flex-col h-[60vh]">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-3">
+                    <MessageSquare className="h-6 w-6 text-muted-foreground" />
+                    <span>Discussion</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex-1 overflow-y-auto space-y-4 pr-3">
+                  {loadingMessages ? (
+                     <div className="space-y-4">
+                        <div className="flex items-start gap-3">
+                            <Skeleton className="h-9 w-9 rounded-full" />
+                            <div className="space-y-2 flex-1"><Skeleton className="h-4 w-24" /><Skeleton className="h-4 w-4/5" /></div>
+                        </div>
+                        <div className="flex items-start gap-3">
+                            <Skeleton className="h-9 w-9 rounded-full" />
+                            <div className="space-y-2 flex-1"><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-3/5" /></div>
+                        </div>
+                    </div>
+                  ) : messages.length > 0 ? (
+                    messages.map((message) => (
+                      <div key={message.id} className="flex items-start gap-3">
+                        <Avatar className="h-9 w-9">
+                          <AvatarImage src={message.userPhotoURL ?? ''} alt={message.userDisplayName ?? 'User'} />
+                          <AvatarFallback>{message.userDisplayName?.charAt(0).toUpperCase() ?? 'U'}</AvatarFallback>
                         </Avatar>
-                        <div>
-                          <p className="font-semibold">{member.displayName}</p>
-                          <p className="text-xs text-muted-foreground">{member.email}</p>
+                        <div className="flex-1">
+                          <div className="flex items-baseline gap-2">
+                            <p className="font-semibold text-sm">{message.userDisplayName}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {message.createdAt instanceof Timestamp 
+                                ? formatDistanceToNow(message.createdAt.toDate(), { addSuffix: true })
+                                : 'just now'}
+                            </p>
+                          </div>
+                          <p className="text-sm text-foreground/90 whitespace-pre-wrap">{message.text}</p>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                    <p className="text-muted-foreground">No members have joined yet.</p>
-                )}
-              </CardContent>
-            </Card>
+                    ))
+                  ) : (
+                    <div className="text-center text-sm text-muted-foreground py-8">
+                      No messages yet. Start the conversation!
+                    </div>
+                  )}
+                  <div ref={messagesEndRef} />
+                </CardContent>
+                <CardFooter className="pt-4 border-t">
+                  <form onSubmit={handleSendMessage} className="flex w-full gap-2">
+                    <Textarea 
+                      placeholder="Type your message..." 
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendMessage(e);
+                        }
+                      }}
+                      rows={1}
+                      className="min-h-[2.5rem] max-h-24"
+                      disabled={loadingMessages}
+                    />
+                    <Button type="submit" size="icon" disabled={!newMessage.trim() || loadingMessages}>
+                        <Send className="h-4 w-4"/>
+                        <span className="sr-only">Send</span>
+                    </Button>
+                  </form>
+                </CardFooter>
+              </Card>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Lightbulb className="h-6 w-6 text-muted-foreground" />
-                  <span>AI Task Assistant</span>
-                </CardTitle>
-                 <CardDescription>
-                  Unsure where to start? Let AI generate some initial tasks for your project.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {isGeneratingTasks ? (
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Skeleton className="h-5 w-5 rounded-full animate-pulse" />
-                    <p>Generating task ideas...</p>
-                  </div>
-                ) : suggestedTasks.length > 0 ? (
-                  <div className="space-y-3">
-                    <p className="text-sm font-medium mb-2">Here are some suggestions:</p>
-                    <ul className="space-y-2">
-                      {suggestedTasks.map((task, index) => (
-                        <li key={index} className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/50">
-                          <span className="text-sm flex-1">{task}</span>
-                          <Button size="sm" variant="outline" onClick={() => handleAddSuggestedTask(task)}>
-                            <Plus className="h-4 w-4 mr-2" />
-                            Add
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                     <Button variant="ghost" size="sm" onClick={() => setSuggestedTasks([])} className="mt-2">Clear Suggestions</Button>
-                  </div>
-                ) : (
-                   <Button onClick={handleGenerateTasks} disabled={isGeneratingTasks}>
-                    <Lightbulb className={`mr-2 h-4 w-4 ${isGeneratingTasks ? 'animate-pulse' : ''}`} />
-                    {isGeneratingTasks ? 'Generating...' : 'Generate Task Suggestions'}
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ListTodo className="h-6 w-6 text-muted-foreground" />
-                  <span>Project Tasks</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleAddTaskFromForm} className="flex gap-2 mb-6">
-                  <Input
-                    placeholder="Add a new task manually..."
-                    value={newTaskDescription}
-                    onChange={(e) => setNewTaskDescription(e.target.value)}
-                    disabled={loadingTasks}
-                  />
-                  <Button type="submit" disabled={!newTaskDescription.trim() || loadingTasks}>Add Task</Button>
-                </form>
-                
-                {loadingTasks ? (
-                  <div className="space-y-3">
-                      <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-4/5" /></div>
-                      <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-3/5" /></div>
-                  </div>
-                ) : tasks.length > 0 ? (
-                  <div className="space-y-3">
-                    {tasks.map(task => {
-                      const creator = members.find(m => m.uid === task.createdBy);
-                      return (
-                        <div key={task.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-muted/50 transition-colors">
-                          <Checkbox
-                            id={`task-${task.id}`}
-                            checked={task.status === 'completed'}
-                            onCheckedChange={() => handleToggleTask(task.id, task.status)}
-                          />
-                          <label
-                            htmlFor={`task-${task.id}`}
-                            className={cn(
-                              "flex-1 text-sm cursor-pointer",
-                              task.status === 'completed' && 'line-through text-muted-foreground'
-                            )}
-                          >
-                            {task.description}
-                            {creator && <span className="text-xs text-muted-foreground ml-2">({creator.displayName})</span>}
-                          </label>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-muted-foreground text-center py-4">No tasks yet. Add one or generate them with AI!</p>
-                )}
-              </CardContent>
-            </Card>
-
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-3">
+                    <Lightbulb className="h-6 w-6 text-muted-foreground" />
+                    <span>AI Task Assistant</span>
+                  </CardTitle>
+                   <CardDescription>
+                    Unsure where to start? Let AI generate some initial tasks for your project.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {isGeneratingTasks ? (
+                    <div className="flex items-center gap-2 text-muted-foreground">
+                      <Skeleton className="h-5 w-5 rounded-full animate-pulse" />
+                      <p>Generating task ideas...</p>
+                    </div>
+                  ) : suggestedTasks.length > 0 ? (
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium mb-2">Here are some suggestions:</p>
+                      <ul className="space-y-2">
+                        {suggestedTasks.map((task, index) => (
+                          <li key={index} className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/50">
+                            <span className="text-sm flex-1">{task}</span>
+                            <Button size="sm" variant="outline" onClick={() => handleAddSuggestedTask(task)}>
+                              <Plus className="h-4 w-4 mr-2" />
+                              Add
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                       <Button variant="ghost" size="sm" onClick={() => setSuggestedTasks([])} className="mt-2">Clear Suggestions</Button>
+                    </div>
+                  ) : (
+                     <Button onClick={handleGenerateTasks} disabled={isGeneratingTasks}>
+                      <Lightbulb className={`mr-2 h-4 w-4 ${isGeneratingTasks ? 'animate-pulse' : ''}`} />
+                      {isGeneratingTasks ? 'Generating...' : 'Generate Task Suggestions'}
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         )}
       </main>

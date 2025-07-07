@@ -24,3 +24,12 @@ export type Task = {
   createdAt: Timestamp;
   createdBy: string; // user uid
 };
+
+export type Message = {
+  id: string;
+  text: string;
+  createdAt: Timestamp;
+  userId: string;
+  userDisplayName: string | null;
+  userPhotoURL: string | null;
+};
