@@ -9,11 +9,11 @@ import { db } from '@/lib/firebase/client';
 import { useAuth } from './auth-provider';
 
 const ALL_INTERESTS = [
-  'AI/ML', 'AR/VR', 'Angular', 'Cloud Computing', 'Computer Vision', 
-  'Cybersecurity', 'Data Science', 'Docker', 'Firebase', 'Go', 
-  'Game Development', 'GraphQL', 'Kubernetes', 'MongoDB', 'Mobile Dev', 
-  'Next.js', 'Node.js', 'PostgreSQL', 'Python', 'React', 'Rust', 'Svelte', 
-  'Supabase', 'Tailwind CSS', 'TypeScript', 'UI/UX Design', 'Vue.js', 'Web3'
+  '.NET', 'AI/ML', 'AR/VR', 'Angular', 'C#', 'C++', 'Cloud Computing', 'Computer Vision', 
+  'Cybersecurity', 'Data Science', 'Django', 'Docker', 'Firebase', 'Go', 
+  'Game Development', 'GraphQL', 'Java', 'Kotlin', 'Kubernetes', 'Laravel', 'MongoDB', 'Mobile Dev', 
+  'Next.js', 'Node.js', 'PHP', 'PostgreSQL', 'Python', 'React', 'Rust', 'Spring Boot', 'Svelte', 
+  'Supabase', 'Swift', 'Tailwind CSS', 'TypeScript', 'UI/UX Design', 'Vue.js', 'Web3'
 ];
 
 export default function InterestSelector({ onSave, initialInterests }: { onSave: () => Promise<void>, initialInterests?: string[] }) {
@@ -55,7 +55,7 @@ export default function InterestSelector({ onSave, initialInterests }: { onSave:
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-2xl animate-in fade-in-50">
+      <Card className="w-full max-w-3xl animate-in fade-in-50">
         <CardHeader>
           <CardTitle className="text-2xl font-headline">What are your interests?</CardTitle>
           <CardDescription>Select at least 3 technologies you're passionate about. This will help us tailor project ideas for you.</CardDescription>
