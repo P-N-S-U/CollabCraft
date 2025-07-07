@@ -9,11 +9,11 @@ import { db } from '@/lib/firebase/client';
 import { useAuth } from './auth-provider';
 
 const ALL_INTERESTS = [
-  'React', 'Next.js', 'Vue.js', 'Angular', 'Svelte',
-  'Node.js', 'Python', 'Go', 'Rust',
-  'AI/ML', 'Data Science', 'Computer Vision',
-  'Firebase', 'Supabase', 'MongoDB', 'PostgreSQL',
-  'Docker', 'Kubernetes', 'Web3', 'Mobile Dev'
+  'AI/ML', 'AR/VR', 'Angular', 'Cloud Computing', 'Computer Vision', 
+  'Cybersecurity', 'Data Science', 'Docker', 'Firebase', 'Go', 
+  'Game Development', 'GraphQL', 'Kubernetes', 'MongoDB', 'Mobile Dev', 
+  'Next.js', 'Node.js', 'PostgreSQL', 'Python', 'React', 'Rust', 'Svelte', 
+  'Supabase', 'Tailwind CSS', 'TypeScript', 'UI/UX Design', 'Vue.js', 'Web3'
 ];
 
 export default function InterestSelector({ onSave, initialInterests }: { onSave: () => Promise<void>, initialInterests?: string[] }) {
