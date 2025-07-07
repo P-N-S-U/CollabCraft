@@ -16,3 +16,11 @@ export type UserProfile = {
   photoURL: string | null;
   interests?: string[];
 };
+
+export type Task = {
+  id: string;
+  description: string;
+  status: 'pending' | 'completed';
+  createdAt: Timestamp;
+  createdBy: string; // user uid
+};

@@ -2,7 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, collection, query, where, getDocs, documentId } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  collection,
+  query,
+  where,
+  getDocs,
+  documentId,
+  addDoc,
+  onSnapshot,
+  orderBy,
+  updateDoc,
+  serverTimestamp,
+} from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/components/auth-provider';
 import { Header } from '@/components/header';
@@ -11,8 +24,11 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Users, FolderKanban, AlertCircle } from 'lucide-react';
-import type { Project, UserProfile } from '@/lib/types';
+import { ArrowLeft, Users, FolderKanban, AlertCircle, ListTodo } from 'lucide-react';
+import type { Project, UserProfile, Task } from '@/lib/types';
+import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 
 export default function ProjectPage() {
   const { id: projectId } = useParams();
@@ -23,6 +39,10 @@ export default function ProjectPage() {
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loadingTasks, setLoadingTasks] = useState(true);
+  const [newTaskDescription, setNewTaskDescription] = useState('');
 
   useEffect(() => {
     if (authLoading) return;
@@ -55,9 +75,8 @@ export default function ProjectPage() {
         setProject(projectData);
 
         if (projectData.members && projectData.members.length > 0) {
-          // Firestore 'in' query is limited to 30 items. For more members, batching would be needed.
           const usersRef = collection(db, 'users');
-          const q = query(usersRef, where(documentId(), 'in', projectData.members));
+          const q = query(usersRef, where(documentId(), 'in', projectData.members.slice(0, 30)));
           const querySnapshot = await getDocs(q);
           const memberProfiles: UserProfile[] = [];
           querySnapshot.forEach((doc) => {
@@ -82,6 +101,60 @@ export default function ProjectPage() {
 
     fetchProjectData();
   }, [projectId, user, authLoading, router]);
+
+  useEffect(() => {
+    if (!projectId || typeof projectId !== 'string') return;
+
+    const tasksRef = collection(db, 'projects', projectId, 'tasks');
+    const q = query(tasksRef, orderBy('createdAt', 'asc'));
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+        const fetchedTasks: Task[] = [];
+        querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            // Firestore timestamps can be null during server-side rendering or immediately after creation
+            // We provide a default or handle it gracefully
+            const createdAt = data.createdAt ? data.createdAt : serverTimestamp();
+            fetchedTasks.push({ id: doc.id, ...data, createdAt } as Task);
+        });
+        setTasks(fetchedTasks);
+        setLoadingTasks(false);
+    }, (err) => {
+        console.error("Error fetching tasks:", err);
+        setError('Failed to load tasks.');
+        setLoadingTasks(false);
+    });
+
+    return () => unsubscribe();
+  }, [projectId]);
+
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTaskDescription.trim() || !user || typeof projectId !== 'string') return;
+
+    try {
+        await addDoc(collection(db, 'projects', projectId, 'tasks'), {
+            description: newTaskDescription,
+            status: 'pending',
+            createdAt: serverTimestamp(),
+            createdBy: user.uid,
+        });
+        setNewTaskDescription('');
+    } catch (err) {
+        console.error("Error adding task:", err);
+    }
+  };
+
+  const handleToggleTask = async (taskId: string, currentStatus: 'pending' | 'completed') => {
+      if (typeof projectId !== 'string') return;
+      try {
+        const taskRef = doc(db, 'projects', projectId, 'tasks', taskId);
+        const newStatus = currentStatus === 'pending' ? 'completed' : 'pending';
+        await updateDoc(taskRef, { status: newStatus });
+      } catch (err) {
+        console.error("Error updating task status:", err);
+      }
+  };
 
   const renderLoading = () => (
     <div className="space-y-8">
@@ -115,6 +188,16 @@ export default function ProjectPage() {
               </div>
             </div>
           ))}
+        </CardContent>
+      </Card>
+       <Card>
+        <CardHeader>
+            <Skeleton className="h-7 w-1/4" />
+        </CardHeader>
+        <CardContent className="space-y-4">
+            <Skeleton className="h-10 w-full" />
+            <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-4/5" /></div>
+            <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-3/5" /></div>
         </CardContent>
       </Card>
     </div>
@@ -205,6 +288,61 @@ export default function ProjectPage() {
                 )}
               </CardContent>
             </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ListTodo className="h-6 w-6 text-muted-foreground" />
+                  <span>Project Tasks</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleAddTask} className="flex gap-2 mb-6">
+                  <Input
+                    placeholder="Add a new task..."
+                    value={newTaskDescription}
+                    onChange={(e) => setNewTaskDescription(e.target.value)}
+                    disabled={loadingTasks}
+                  />
+                  <Button type="submit" disabled={!newTaskDescription.trim() || loadingTasks}>Add Task</Button>
+                </form>
+                
+                {loadingTasks ? (
+                  <div className="space-y-3">
+                      <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-4/5" /></div>
+                      <div className="flex items-center gap-3"><Skeleton className="h-5 w-5 rounded" /><Skeleton className="h-4 w-3/5" /></div>
+                  </div>
+                ) : tasks.length > 0 ? (
+                  <div className="space-y-3">
+                    {tasks.map(task => {
+                      const creator = members.find(m => m.uid === task.createdBy);
+                      return (
+                        <div key={task.id} className="flex items-center gap-3 p-2 rounded-md hover:bg-muted/50 transition-colors">
+                          <Checkbox
+                            id={`task-${task.id}`}
+                            checked={task.status === 'completed'}
+                            onCheckedChange={() => handleToggleTask(task.id, task.status)}
+                          />
+                          <label
+                            htmlFor={`task-${task.id}`}
+                            className={cn(
+                              "flex-1 text-sm cursor-pointer",
+                              task.status === 'completed' && 'line-through text-muted-foreground'
+                            )}
+                          >
+                            {task.description}
+                            {creator && <span className="text-xs text-muted-foreground ml-2">({creator.displayName})</span>}
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground text-center py-4">No tasks yet. Add one to get started!</p>
+                )}
+              </CardContent>
+            </Card>
+
           </div>
         )}
       </main>
