@@ -10,10 +10,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { db } from '@/lib/firebase/client';
-import { collection, addDoc, serverTimestamp, updateDoc, doc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { ArrowLeft, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
-import { generateProjectImage } from '@/ai/flows/generate-project-image';
 
 // Copied from interest-selector, consider moving to a shared constants file later
 const ALL_INTERESTS = [
@@ -66,22 +65,8 @@ export default function NewProjectPage() {
         members: [user.uid],
         createdAt: serverTimestamp(),
       });
-      toast({ title: 'Success!', description: 'Your project has been created. Generating an image...' });
+      toast({ title: 'Success!', description: 'Your project has been created.' });
       router.push(`/project/${newProjectDoc.id}`);
-
-      // Asynchronously generate and update the image
-      generateProjectImage({
-          projectTitle: title.trim(),
-          projectDescription: description.trim(),
-      }).then(async (result) => {
-          if (result.imageUrl) {
-              const projectRef = doc(db, 'projects', newProjectDoc.id);
-              await updateDoc(projectRef, { imageUrl: result.imageUrl });
-          }
-      }).catch(error => {
-          console.error("Error generating project image:", error);
-          // Silently fail for now, or show a non-blocking toast
-      });
 
     } catch (error) {
       console.error("Error creating project:", error);

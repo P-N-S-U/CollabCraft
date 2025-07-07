@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { generateProjectIdeas } from '@/ai/flows/generate-project-ideas';
-import { generateProjectImage } from '@/ai/flows/generate-project-image';
 import { db } from '@/lib/firebase/client';
 import { collection, writeBatch, doc, getDocs, query, where, arrayUnion, updateDoc, Timestamp, orderBy, addDoc, serverTimestamp, arrayRemove } from 'firebase/firestore';
 import { Header } from '@/components/header';
@@ -77,53 +76,33 @@ export default function HomePage() {
       try {
         const result = await generateProjectIdeas({ interests: userData.interests! });
 
-        const projectsToCreate: { id: string; data: Omit<Project, 'id' | 'createdAt'> & {createdAt: any} }[] = [];
+        const batch = writeBatch(db);
+        const newProjectsForState: Project[] = [];
+
         result.ideas.forEach(idea => {
             const newProjectRef = doc(collection(db, 'projects'));
-            projectsToCreate.push({
+            const projectData = {
+                ...idea,
+                interests: userData.interests!,
+                ownerId: user!.uid,
+                members: [user!.uid],
+                createdAt: serverTimestamp(),
+            };
+            batch.set(newProjectRef, projectData);
+            newProjectsForState.push({
+                ...idea,
                 id: newProjectRef.id,
-                data: {
-                    ...idea,
-                    interests: userData.interests!,
-                    ownerId: user!.uid,
-                    members: [],
-                    createdAt: serverTimestamp(),
-                }
+                interests: userData.interests!,
+                ownerId: user!.uid,
+                members: [user!.uid],
+                createdAt: Timestamp.now(),
             });
         });
 
-        const batch = writeBatch(db);
-        projectsToCreate.forEach(p => {
-            const projectRef = doc(db, 'projects', p.id);
-            batch.set(projectRef, p.data);
-        });
         await batch.commit();
         
-        const newProjectsForState = projectsToCreate.map(p => ({
-            ...p.data,
-            id: p.id,
-            createdAt: Timestamp.now(),
-        })) as Project[];
-        
-        toast({ title: "Success", description: "New project ideas generated! Creating images..." });
+        toast({ title: "Success", description: "New project ideas generated!" });
         setProjects(prevProjects => [...newProjectsForState, ...prevProjects]);
-
-        projectsToCreate.forEach(p => {
-            generateProjectImage({
-                projectTitle: p.data.title,
-                projectDescription: p.data.description,
-            }).then(async (imageResult) => {
-                if (imageResult.imageUrl) {
-                    const projectRef = doc(db, 'projects', p.id);
-                    await updateDoc(projectRef, { imageUrl: imageResult.imageUrl });
-                    setProjects(prev => prev.map(proj => 
-                        proj.id === p.id ? { ...proj, imageUrl: imageResult.imageUrl } : proj
-                    ));
-                }
-            }).catch(error => {
-                console.error(`Error generating image for project ${p.id}:`, error);
-            });
-        });
 
       } catch (error) {
         console.error("Error generating ideas:", error);
@@ -210,8 +189,7 @@ export default function HomePage() {
               restrictive Firestore security rules.
             </p>
             <p className="text-sm text-muted-foreground">
-              Please follow the instructions provided in the chat to update your
-              security rules in the Firebase Console.
+              Please check your `firestore.rules` file and deploy them to the Firebase Console.
             </p>
             <div className="rounded-md bg-muted p-3 text-left text-xs text-muted-foreground">
               <p className="font-semibold">Error Details:</p>
@@ -266,7 +244,6 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[...Array(6)].map((_, i) => (
               <Card key={i}>
-                <Skeleton className="aspect-video w-full" />
                 <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
                 <CardContent className="space-y-2">
                   <Skeleton className="h-4 w-full" />

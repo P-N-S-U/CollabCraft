@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, ArrowRight, Image as ImageIcon, MoreVertical } from 'lucide-react';
+import { Users, ArrowRight, MoreVertical, FolderKanban } from 'lucide-react';
 import type { Project } from '@/lib/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
 
@@ -20,25 +20,14 @@ export default function ProjectIdeaCard({ project, onJoin, onLeave, currentUserI
 
   return (
     <Card className="flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 group">
-      <div className="relative aspect-video bg-muted flex items-center justify-center overflow-hidden">
-        {project.imageUrl ? (
-          <img
-            src={project.imageUrl}
-            alt={project.title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        ) : (
-          <div className='flex flex-col items-center gap-2 text-muted-foreground'>
-            <ImageIcon className="h-10 w-10 animate-pulse" />
-            <span className='text-xs font-semibold'>Generating Image...</span>
-          </div>
-        )}
-      </div>
       <CardHeader>
-        <CardTitle className="font-headline">{project.title}</CardTitle>
+        <CardTitle className="font-headline flex items-start gap-3">
+          <FolderKanban className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
+          <span className="flex-1">{project.title}</span>
+        </CardTitle>
       </CardHeader>
       <CardContent className="flex-grow">
-        <CardDescription className="text-base line-clamp-3">{project.description}</CardDescription>
+        <CardDescription className="line-clamp-4">{project.description}</CardDescription>
       </CardContent>
       <CardFooter className="flex justify-between items-center bg-muted/50 p-4 mt-auto">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">

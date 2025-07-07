@@ -75,7 +75,6 @@ export default function ProjectPage() {
       return;
     }
 
-    // Use onSnapshot for real-time project updates (like when image URL is added)
     const projectRef = doc(db, 'projects', projectId);
     const unsubscribeProject = onSnapshot(projectRef, async (projectSnap) => {
       setLoading(true);
@@ -248,7 +247,6 @@ export default function ProjectPage() {
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
       <div className="lg:col-span-2 space-y-8">
         <Card>
-          <Skeleton className="w-full aspect-video rounded-t-lg" />
           <CardHeader>
             <Skeleton className="h-8 w-3/4" />
             <Skeleton className="h-4 w-1/2 mt-2" />
@@ -315,18 +313,11 @@ export default function ProjectPage() {
             {/* Main Content Column */}
             <div className="lg:col-span-2 space-y-8">
               <Card>
-                {project.imageUrl && (
-                  <div className="relative aspect-video w-full overflow-hidden rounded-t-lg bg-muted">
-                    <img src={project.imageUrl} alt={project.title} className="h-full w-full object-cover" />
-                  </div>
-                )}
                 <CardHeader>
                   <div className="flex items-center gap-4">
-                      {!project.imageUrl && (
-                        <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
-                          <FolderKanban className="h-8 w-8" />
-                        </div>
-                      )}
+                      <div className="flex-shrink-0 bg-primary/10 text-primary p-3 rounded-lg">
+                        <FolderKanban className="h-8 w-8" />
+                      </div>
                       <div>
                           <CardTitle className="text-3xl font-headline">{project.title}</CardTitle>
                           <CardDescription className="mt-1">
