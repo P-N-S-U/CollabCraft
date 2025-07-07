@@ -61,7 +61,13 @@ export default function ProjectPage() {
           const querySnapshot = await getDocs(q);
           const memberProfiles: UserProfile[] = [];
           querySnapshot.forEach((doc) => {
-            memberProfiles.push(doc.data() as UserProfile);
+            const data = doc.data();
+            memberProfiles.push({
+              uid: doc.id,
+              displayName: data.displayName ?? null,
+              email: data.email ?? null,
+              photoURL: data.photoURL ?? null,
+            });
           });
           setMembers(memberProfiles);
         }
