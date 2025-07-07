@@ -1,0 +1,48 @@
+"use client";
+
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Users, Check } from 'lucide-react';
+import type { Project } from '@/lib/types';
+
+type ProjectIdeaCardProps = {
+  project: Project;
+  onJoin: (projectId: string) => void;
+  currentUserId: string;
+};
+
+export default function ProjectIdeaCard({ project, onJoin, currentUserId }: ProjectIdeaCardProps) {
+  const hasJoined = project.members.includes(currentUserId);
+
+  return (
+    <Card className="flex flex-col h-full overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1">
+      <CardHeader>
+        <CardTitle className="font-headline">{project.title}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex-grow">
+        <CardDescription className="text-base line-clamp-3">{project.description}</CardDescription>
+      </CardContent>
+      <CardFooter className="flex justify-between items-center bg-muted/50 p-4 mt-auto">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Users className="h-4 w-4" />
+          <span>{project.members.length} joined</span>
+        </div>
+        <Button
+          onClick={() => onJoin(project.id)}
+          disabled={hasJoined}
+          variant={hasJoined ? "secondary" : "default"}
+          size="sm"
+        >
+          {hasJoined ? (
+            <>
+              <Check className="mr-2 h-4 w-4" />
+              Joined
+            </>
+          ) : (
+            'Join Project'
+          )}
+        </Button>
+      </CardFooter>
+    </Card>
+  );
+}
