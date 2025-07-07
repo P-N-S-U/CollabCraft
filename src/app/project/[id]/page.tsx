@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   doc,
@@ -24,16 +24,19 @@ import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Users, FolderKanban, AlertCircle, ListTodo } from 'lucide-react';
+import { ArrowLeft, Users, FolderKanban, AlertCircle, ListTodo, Lightbulb, Plus } from 'lucide-react';
 import type { Project, UserProfile, Task } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
+import { generateProjectTasks } from '@/ai/flows/generate-project-tasks';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ProjectPage() {
   const { id: projectId } = useParams();
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { toast } = useToast();
   
   const [project, setProject] = useState<Project | null>(null);
   const [members, setMembers] = useState<UserProfile[]>([]);
@@ -43,6 +46,9 @@ export default function ProjectPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loadingTasks, setLoadingTasks] = useState(true);
   const [newTaskDescription, setNewTaskDescription] = useState('');
+  
+  const [suggestedTasks, setSuggestedTasks] = useState<string[]>([]);
+  const [isGeneratingTasks, startTaskGeneration] = useTransition();
 
   useEffect(() => {
     if (authLoading) return;
@@ -112,8 +118,6 @@ export default function ProjectPage() {
         const fetchedTasks: Task[] = [];
         querySnapshot.forEach((doc) => {
             const data = doc.data();
-            // Firestore timestamps can be null during server-side rendering or immediately after creation
-            // We provide a default or handle it gracefully
             const createdAt = data.createdAt ? data.createdAt : serverTimestamp();
             fetchedTasks.push({ id: doc.id, ...data, createdAt } as Task);
         });
@@ -128,21 +132,50 @@ export default function ProjectPage() {
     return () => unsubscribe();
   }, [projectId]);
 
-  const handleAddTask = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTaskDescription.trim() || !user || typeof projectId !== 'string') return;
-
+  const addTask = async (description: string) => {
+    if (!description.trim() || !user || typeof projectId !== 'string') return;
     try {
-        await addDoc(collection(db, 'projects', projectId, 'tasks'), {
-            description: newTaskDescription,
-            status: 'pending',
-            createdAt: serverTimestamp(),
-            createdBy: user.uid,
-        });
-        setNewTaskDescription('');
+      await addDoc(collection(db, 'projects', projectId, 'tasks'), {
+        description: description,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        createdBy: user.uid,
+      });
     } catch (err) {
-        console.error("Error adding task:", err);
+      console.error("Error adding task:", err);
+      toast({ title: "Error", description: "Failed to add task.", variant: "destructive" });
     }
+  };
+
+  const handleAddTaskFromForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await addTask(newTaskDescription);
+    setNewTaskDescription('');
+  };
+
+  const handleAddSuggestedTask = async (description: string) => {
+    await addTask(description);
+    setSuggestedTasks(current => current.filter(t => t !== description));
+  };
+
+  const handleGenerateTasks = async () => {
+    if (!project) return;
+    startTaskGeneration(async () => {
+      try {
+        const result = await generateProjectTasks({
+          projectTitle: project.title,
+          projectDescription: project.description,
+        });
+        setSuggestedTasks(result.tasks);
+      } catch (error) {
+        console.error("Error generating tasks:", error);
+        toast({
+          title: "AI Error",
+          description: "Failed to generate task ideas. Please try again.",
+          variant: "destructive"
+        });
+      }
+    });
   };
 
   const handleToggleTask = async (taskId: string, currentStatus: 'pending' | 'completed') => {
@@ -292,14 +325,56 @@ export default function ProjectPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
+                  <Lightbulb className="h-6 w-6 text-muted-foreground" />
+                  <span>AI Task Assistant</span>
+                </CardTitle>
+                 <CardDescription>
+                  Unsure where to start? Let AI generate some initial tasks for your project.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {isGeneratingTasks ? (
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Skeleton className="h-5 w-5 rounded-full animate-pulse" />
+                    <p>Generating task ideas...</p>
+                  </div>
+                ) : suggestedTasks.length > 0 ? (
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium mb-2">Here are some suggestions:</p>
+                    <ul className="space-y-2">
+                      {suggestedTasks.map((task, index) => (
+                        <li key={index} className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/50">
+                          <span className="text-sm flex-1">{task}</span>
+                          <Button size="sm" variant="outline" onClick={() => handleAddSuggestedTask(task)}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                     <Button variant="ghost" size="sm" onClick={() => setSuggestedTasks([])} className="mt-2">Clear Suggestions</Button>
+                  </div>
+                ) : (
+                   <Button onClick={handleGenerateTasks} disabled={isGeneratingTasks}>
+                    <Lightbulb className={`mr-2 h-4 w-4 ${isGeneratingTasks ? 'animate-pulse' : ''}`} />
+                    {isGeneratingTasks ? 'Generating...' : 'Generate Task Suggestions'}
+                  </Button>
+                )}
+              </CardContent>
+            </Card>
+
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
                   <ListTodo className="h-6 w-6 text-muted-foreground" />
                   <span>Project Tasks</span>
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <form onSubmit={handleAddTask} className="flex gap-2 mb-6">
+                <form onSubmit={handleAddTaskFromForm} className="flex gap-2 mb-6">
                   <Input
-                    placeholder="Add a new task..."
+                    placeholder="Add a new task manually..."
                     value={newTaskDescription}
                     onChange={(e) => setNewTaskDescription(e.target.value)}
                     disabled={loadingTasks}
@@ -338,7 +413,7 @@ export default function ProjectPage() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-muted-foreground text-center py-4">No tasks yet. Add one to get started!</p>
+                  <p className="text-muted-foreground text-center py-4">No tasks yet. Add one or generate them with AI!</p>
                 )}
               </CardContent>
             </Card>
