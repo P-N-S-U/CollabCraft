@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs, documentId } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/components/auth-provider';
 import { Header } from '@/components/header';
@@ -57,7 +57,7 @@ export default function ProjectPage() {
         if (projectData.members && projectData.members.length > 0) {
           // Firestore 'in' query is limited to 30 items. For more members, batching would be needed.
           const usersRef = collection(db, 'users');
-          const q = query(usersRef, where('uid', 'in', projectData.members));
+          const q = query(usersRef, where(documentId(), 'in', projectData.members));
           const querySnapshot = await getDocs(q);
           const memberProfiles: UserProfile[] = [];
           querySnapshot.forEach((doc) => {
