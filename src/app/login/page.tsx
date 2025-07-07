@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { useAuth } from '@/components/auth-provider';
 import { useEffect } from 'react';
 import { Rocket } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
 
 function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -23,6 +24,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
 export default function LoginPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (!loading && user) {
@@ -37,6 +39,11 @@ export default function LoginPage() {
       router.push('/');
     } catch (error) {
       console.error('Error signing in with Google', error);
+      toast({
+        title: 'Sign In Error',
+        description: 'Failed to sign in. Please ensure your Firebase configuration is correct and Google Sign-in is enabled in the Firebase console.',
+        variant: 'destructive',
+      });
     }
   };
 
