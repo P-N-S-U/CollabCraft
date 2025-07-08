@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from 'next/navigation';
-import { GoogleAuthProvider, signInWithRedirect } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import { auth } from '@/lib/firebase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -35,14 +35,16 @@ export default function LoginPage() {
   const handleSignIn = async () => {
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithRedirect(auth, provider);
-    } catch (error) {
+      await signInWithPopup(auth, provider);
+    } catch (error: any) {
       console.error('Error signing in with Google', error);
-      toast({
-        title: 'Sign In Error',
-        description: 'Failed to start sign-in process. Please try again.',
-        variant: 'destructive',
-      });
+      if (error.code !== 'auth/cancelled-popup-request' && error.code !== 'auth/popup-closed-by-user') {
+        toast({
+          title: 'Sign In Error',
+          description: 'Failed to sign in. Please try again.',
+          variant: 'destructive',
+        });
+      }
     }
   };
 
