@@ -87,13 +87,59 @@ export default function DashboardPage() {
     setIsEditingInterests(false);
   };
 
-  if (authLoading || !user || !userData) {
+  if (authLoading || !user) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex items-center gap-2">
             <Rocket className="h-8 w-8 animate-pulse text-primary" />
             <span className="text-xl font-semibold">Loading Dashboard...</span>
         </div>
+      </div>
+    );
+  }
+
+  if (!userData) {
+    return (
+      <div className="flex min-h-screen flex-col bg-slate-50">
+        <Header />
+        <main className="flex-1 container mx-auto p-4 md:p-8">
+            <div className="mb-8">
+                <Skeleton className="h-9 w-1/2" />
+                <Skeleton className="h-5 w-1/3 mt-2" />
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                <div className="lg:col-span-1 space-y-8">
+                    <Card>
+                        <CardHeader>
+                            <Skeleton className="h-7 w-1/2" />
+                            <Skeleton className="h-4 w-3/4 mt-2" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex flex-wrap gap-2">
+                                <Skeleton className="h-7 w-20 rounded-full" />
+                                <Skeleton className="h-7 w-24 rounded-full" />
+                                <Skeleton className="h-7 w-16 rounded-full" />
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+                <div className="lg:col-span-2">
+                    <Skeleton className="h-8 w-1/4 mb-4" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {[...Array(2)].map((_, i) => (
+                        <Card key={i}>
+                          <CardHeader><Skeleton className="h-6 w-3/4" /></CardHeader>
+                          <CardContent className="space-y-2">
+                            <Skeleton className="h-4 w-full" />
+                            <Skeleton className="h-4 w-2/3" />
+                          </CardContent>
+                          <CardFooter><Skeleton className="h-10 w-28 ml-auto" /></CardFooter>
+                        </Card>
+                      ))}
+                    </div>
+                </div>
+            </div>
+        </main>
       </div>
     );
   }
