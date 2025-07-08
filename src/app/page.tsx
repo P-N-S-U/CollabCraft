@@ -162,7 +162,7 @@ export default function HomePage() {
     }
   };
 
-  if (authLoading) {
+  if (authLoading || !user || !userData) {
     return (
       <div className="flex h-screen items-center justify-center bg-background">
         <div className="flex items-center gap-2">
@@ -209,11 +209,7 @@ export default function HomePage() {
     );
   }
 
-  if (!user) {
-    return null; // Redirect is happening in the effect
-  }
-
-  if (!userData?.interests || userData.interests.length === 0) {
+  if (!userData.interests || userData.interests.length === 0) {
     return <InterestSelector onSave={refreshUserData} />;
   }
 
