@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useRouter } from 'next/navigation';
@@ -38,10 +39,16 @@ export default function LoginPage() {
       await signInWithPopup(auth, provider);
     } catch (error: any) {
       console.error('Error signing in with Google', error);
-      if (error.code !== 'auth/cancelled-popup-request' && error.code !== 'auth/popup-closed-by-user') {
+      if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') {
+        toast({
+          title: 'Login Cancelled',
+          description: 'The sign-in window was closed. Please try again.',
+          variant: 'default',
+        });
+      } else {
         toast({
           title: 'Sign In Error',
-          description: 'Failed to sign in. Please try again.',
+          description: 'Could not sign in. Please ensure pop-ups are enabled for this site and try again.',
           variant: 'destructive',
         });
       }
